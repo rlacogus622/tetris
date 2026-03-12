@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>채현이의 테트리스 - CHAEHYUN'S TETRIS</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --mint-main: #00ffcc;
+            --mint-glow: rgba(0, 255, 204, 0.4);
+            --dark-gray: #161b22;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            /* 기본 폰트 설정 */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Header Area */
+        header {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin: 0;
+            color: var(--mint-main);
+            text-shadow: 0 0 15px var(--mint-glow);
+            letter-spacing: -1px;
+            font-weight: 800;
+        }
+
+        .subtitle {
+            font-size: 0.75rem;
+            opacity: 0.5;
+            letter-spacing: 2px;
+            margin-top: 5px;
+        }
+
+        /* Stats Bar */
+        #stats {
+            display: flex;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-item {
+            background: var(--glass-bg);
+            padding: 8px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 255, 204, 0.2);
+            text-align: center;
+        }
+
+        .stat-label { font-size: 0.65rem; display: block; color: var(--mint-main); opacity: 0.7; margin-bottom: 2px; }
+        .stat-value { font-size: 1.2rem; font-weight: bold; }
+
+        /* Game Board */
+        #game-container {
+            position: relative;
+            padding: 8px;
+            background: var(--dark-gray);
+            border-radius: 16px;
+            border: 2px solid var(--mint-main);
+            box-shadow: 0 0 20px var(--mint-glow);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            background-color: #000;
+        }
+
+        /* Mobile Controls */
+        #controls {
+            width: 100%;
+            max-width: 380px;
+            padding: 25px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: var(--glass-bg);
+            border: 1px solid rgba(0, 255, 204, 0.2);
+            color: white;
+            border-radius: 18px;
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            transition: all 0.1s;
+        }
+
+        .btn:active {
+            background: var(--mint-main);
+            color: var(--bg-color);
+            transform: scale(0.92);
+        }
+
+        .btn.rotate { 
+            grid-column: 2; 
+            border-color: var(--mint-main);
+            box-shadow: inset 0 0 10px var(--mint-glow);
+        }
+        
+        .btn.down { 
+            grid-column: span 3; 
+            height: 55px; 
+            background: rgba(0, 255, 204, 0.05);
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--mint-main);
+        }
+
+        /* Overlay */
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(13, 17, 23, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        #overlay h2 { color: var(--mint-main); margin-bottom: 20px; font-weight: 800; }
+        #start-btn {
+            padding: 14px 40px;
+            background: var(--mint-main);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 30px;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 0 25px var(--mint-glow);
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>채현이의 테트리스</h1>
+        <div class="subtitle">MINT EDITION</div>
+    </header>
+
+    <div id="stats">
+        <div class="stat-item">
+            <span class="stat-label">SCORE</span>
+            <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">LEVEL</span>
+            <span id="level" class="stat-value">1</span>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <canvas id="tetris" width="240" height="400"></canvas>
+        <div id="overlay">
+            <h2 id="msg">READY?</h2>
+            <button id="start-btn">GAME START</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="btn" id="left">◀</div>
+        <div class="btn rotate" id="rotate">ROTATE</div>
+        <div class="btn" id="right">▶</div>
+        <div class="btn down" id="down">SOFT DROP</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('tetris');
+        const context = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const startBtn = document.getElementById('start-btn');
+        const overlay = document.getElementById('overlay');
+        const msg = document.getElementById('msg');
+
+        context.scale(20, 20);
+
+        // All pieces use shades of Mint for a hip monochromatic-style look
+        const colors = [
+            null,
+            '#00ffcc', // Mint 1
+            '#33ffdd', // Mint 2
+            '#66ffee', // Mint 3
+            '#00e6b8', // Mint 4
+            '#99fff5', // Mint 5
+            '#00cca3', // Mint 6
+            '#ccfff9'  // Mint 7
+        ];
+
+        function drawStar(cx, cy, spikes, outerRadius, innerRadius, color) {
+            let rot = Math.PI / 2 * 3;
+            let x = cx;
+            let y = cy;
+            let step = Math.PI / spikes;
+
+            context.save();
+            context.beginPath();
+            context.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                x = cx + Math.cos(rot) * outerRadius;
+                y = cy + Math.sin(rot) * outerRadius;
+                context.lineTo(x, y);
+                rot += step;
+                x = cx + Math.cos(rot) * innerRadius;
+                y = cy + Math.sin(rot) * innerRadius;
+                context.lineTo(x, y);
+                rot += step;
+            }
+            context.lineTo(cx, cy - outerRadius);
+            context.closePath();
+            
+            context.fillStyle = color;
+            context.fill();
+            
+            context.shadowBlur = 4;
+            context.shadowColor = color;
+            context.strokeStyle = 'white';
+            context.lineWidth = 0.03;
+            context.stroke();
+            context.restore();
+        }
+
+        function createPiece(type) {
+            if (type === 'I') return [[0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0]];
+            if (type === 'L') return [[0, 2, 0], [0, 2, 0], [0, 2, 2]];
+            if (type === 'J') return [[0, 3, 0], [0, 3, 0], [3, 3, 0]];
+            if (type === 'O') return [[4, 4], [4, 4]];
+            if (type === 'Z') return [[5, 5, 0], [0, 5, 5], [0, 0, 0]];
+            if (type === 'S') return [[0, 6, 6], [6, 6, 0], [0, 0, 0]];
+            if (type === 'T') return [[0, 7, 0], [7, 7, 7], [0, 0, 0]];
+        }
+
+        function createMatrix(w, h) {
+            const matrix = [];
+            while (h--) matrix.push(new Array(w).fill(0));
+            return matrix;
+        }
+
+        function drawMatrix(matrix, offset) {
+            matrix.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value !== 0) {
+                        drawStar(x + offset.x + 0.5, y + offset.y + 0.5, 5, 0.45, 0.22, colors[value]);
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            context.fillStyle = '#000';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Subtle Grid
+            context.strokeStyle = 'rgba(0, 255, 204, 0.05)';
+            context.lineWidth = 0.05;
+            for(let i=0; i<=12; i++) {
+                context.beginPath(); context.moveTo(i, 0); context.lineTo(i, 20); context.stroke();
+            }
+            for(let i=0; i<=20; i++) {
+                context.beginPath(); context.moveTo(0, i); context.lineTo(12, i); context.stroke();
+            }
+
+            drawMatrix(arena, {x: 0, y: 0});
+            drawMatrix(player.matrix, player.pos);
+        }
+
+        function collide(arena, player) {
+            const [m, o] = [player.matrix, player.pos];
+            for (let y = 0; y < m.length; ++y) {
+                for (let x = 0; x < m[y].length; ++x) {
+                    if (m[y][x] !== 0 && (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) return true;
+                }
+            }
+            return false;
+        }
+
+        function merge(arena, player) {
+            player.matrix.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value !== 0) arena[y + player.pos.y][x + player.pos.x] = value;
+                });
+            });
+        }
+
+        function rotate(matrix, dir) {
+            for (let y = 0; y < matrix.length; ++y) {
+                for (let x = 0; x < y; ++x) {
+                    [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+                }
+            }
+            if (dir > 0) matrix.forEach(row => row.reverse());
+            else matrix.reverse();
+        }
+
+        function arenaSweep() {
+            let rowCount = 1;
+            outer: for (let y = arena.length - 1; y > 0; --y) {
+                for (let x = 0; x < arena[y].length; ++x) {
+                    if (arena[y][x] === 0) continue outer;
+                }
+                const row = arena.splice(y, 1)[0].fill(0);
+                arena.unshift(row);
+                ++y;
+                player.score += rowCount * 10;
+                rowCount *= 2;
+                
+                player.level = Math.floor(player.score / 100) + 1;
+                dropInterval = Math.max(80, 1000 - (player.level - 1) * 120);
+            }
+            updateScore();
+        }
+
+        function playerDrop() {
+            player.pos.y++;
+            if (collide(arena, player)) {
+                player.pos.y--;
+                merge(arena, player);
+                playerReset();
+                arenaSweep();
+            }
+            dropCounter = 0;
+        }
+
+        function playerMove(dir) {
+            player.pos.x += dir;
+            if (collide(arena, player)) player.pos.x -= dir;
+        }
+
+        function playerRotate(dir) {
+            const pos = player.pos.x;
+            let offset = 1;
+            rotate(player.matrix, dir);
+            while (collide(arena, player)) {
+                player.pos.x += offset;
+                offset = -(offset + (offset > 0 ? 1 : -1));
+                if (offset > player.matrix[0].length) {
+                    rotate(player.matrix, -dir);
+                    player.pos.x = pos;
+                    return;
+                }
+            }
+        }
+
+        function playerReset() {
+            const pieces = 'ILJOTSZ';
+            player.matrix = createPiece(pieces[pieces.length * Math.random() | 0]);
+            player.pos.y = 0;
+            player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+            if (collide(arena, player)) {
+                gameOver();
+            }
+        }
+
+        function updateScore() {
+            scoreElement.innerText = player.score;
+            levelElement.innerText = player.level;
+        }
+
+        function gameOver() {
+            isPaused = true;
+            msg.innerText = "GAME OVER";
+            startBtn.innerText = "TRY AGAIN";
+            overlay.classList.remove('hidden');
+        }
+
+        const arena = createMatrix(12, 20);
+        const player = {
+            pos: {x: 0, y: 0},
+            matrix: null,
+            score: 0,
+            level: 1
+        };
+
+        let dropCounter = 0;
+        let dropInterval = 1000;
+        let lastTime = 0;
+        let isPaused = true;
+
+        function update(time = 0) {
+            if (isPaused) return;
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            dropCounter += deltaTime;
+            if (dropCounter > dropInterval) playerDrop();
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        // Improved Button Listeners
+        const handleBtn = (id, action) => {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                action();
+            });
+            // Desktop click support
+            btn.addEventListener('mousedown', (e) => {
+                if ('ontouchstart' in window) return;
+                action();
+            });
+        };
+
+        handleBtn('left', () => playerMove(-1));
+        handleBtn('right', () => playerMove(1));
+        handleBtn('rotate', () => playerRotate(1));
+        handleBtn('down', () => playerDrop());
+
+        // Keyboard Support
+        document.addEventListener('keydown', event => {
+            if (isPaused) return;
+            if (event.keyCode === 37) playerMove(-1);
+            else if (event.keyCode === 39) playerMove(1);
+            else if (event.keyCode === 40) playerDrop();
+            else if (event.keyCode === 38) playerRotate(1);
+        });
+
+        startBtn.addEventListener('click', () => {
+            arena.forEach(row => row.fill(0));
+            player.score = 0;
+            player.level = 1;
+            dropInterval = 1000;
+            playerReset();
+            updateScore();
+            isPaused = false;
+            overlay.classList.add('hidden');
+            update();
+        });
+
+        document.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 1) e.preventDefault();
+        }, { passive: false });
+
+        draw(); 
+    </script>
+</body>
+</html>
